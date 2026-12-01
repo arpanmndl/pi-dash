@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#060908">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PI//COMMAND">
+<title>PI//COMMAND</title>
+<link rel="icon" href="/static/icon.svg?v=1.1.0" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icon-180.png?v=1.1.0">
+<link rel="manifest" href="/static/manifest.webmanifest?v=1.1.0">
+<link rel="preload" href="/static/fonts/jetbrains-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css?v=1.1.0">
+<script src="/static/theme.js?v=1.1.0"></script>
+<script defer src="/static/app.js?v=1.1.0"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#/" aria-label="PI//COMMAND home" data-tip="Home: everything at a glance">
+    <span class="logo" aria-hidden="true"><span class="px-icon" data-icon="prompt"></span></span>
+    <span class="brand-text"><b>PI<i>//</i>COMMAND<span class="cursor" aria-hidden="true"></span></b><small id="hostline">connecting</small></span>
+  </a>
+  <span class="spacer"></span>
+  <span class="chip s-pause" id="demopill" hidden data-tip="Demo mode: real host numbers, made-up containers and checks. Buttons do nothing.">DEMO</span>
+  <span class="chip s-idle" id="statuspill" role="status" data-tip="Overall status of the Pi"><span class="px-icon" data-icon="ring"></span><span id="statustext">CONNECTING</span></span>
+  <span class="chip live hide-s" id="livepill" data-tip="Live: a fresh snapshot arrives every 2 seconds"><span class="led"></span><span id="clock" class="num">--:--:--</span></span>
+  <button class="iconbtn" id="pausebtn" type="button" aria-pressed="false" aria-label="Pause live updates" data-tip="Pause live updates (p)"><span class="px-icon" data-icon="pause"></span></button>
+  <button class="iconbtn" id="themebtn" type="button" aria-label="Switch to light mode" data-tip="Light or dark (t)"><span class="px-icon" data-icon="sun"></span></button>
+  <button class="iconbtn hide-s" id="helpbtn" type="button" aria-label="Help: shortcuts and colours" data-tip="Shortcuts and colour key (?)"><span class="px-icon" data-icon="help"></span></button>
+</header>
+<div id="offline" class="offline" hidden role="alert"><span class="px-icon" data-icon="warn"></span><span id="offline-text">Connection lost. Reconnecting…</span></div>
+<nav class="nav" aria-label="Sections">
+  <a href="#/" data-route="home" data-tip="Home (1)"><span class="px-icon" data-icon="home"></span><span class="lb">Home</span></a>
+  <a href="#/system" data-route="system" data-tip="System: CPU, memory, temperature, disk, network (2)"><span class="px-icon" data-icon="chip"></span><span class="lb">System</span><span class="badge" data-badge="system" hidden></span></a>
+  <a href="#/containers" data-route="containers" data-tip="Containers: every one, with charts and logs (3)"><span class="px-icon" data-icon="boxes"></span><span class="lb">Containers</span><span class="badge" data-badge="containers" hidden></span></a>
+  <a href="#/services" data-route="services" data-tip="Services: is each one answering? (4)"><span class="px-icon" data-icon="pulse"></span><span class="lb">Services</span><span class="badge" data-badge="services" hidden></span></a>
+  <a href="#/alerts" data-route="alerts" data-tip="Alerts: active now, rules, history (5)"><span class="px-icon" data-icon="bell"></span><span class="lb">Alerts</span><span class="badge" data-badge="alerts" hidden></span></a>
+  <a href="#/settings" data-route="settings" data-tip="Settings: look, live updates, power (6)"><span class="px-icon" data-icon="gear"></span><span class="lb">Settings</span></a>
+</nav>
+<main id="main" tabindex="-1"><div class="boot" aria-hidden="true"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div></main>
+<div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+<div id="tip" class="tooltip" role="tooltip" hidden></div>
+<dialog id="confirm" aria-labelledby="cf-title" aria-describedby="cf-text">
+  <div class="dlg-hazard" aria-hidden="true"></div>
+  <div class="dlg-body">
+    <div class="dlg-head"><span class="px-icon big" id="cf-icon" data-icon="power"></span><h2 id="cf-title">Confirm</h2></div>
+    <p id="cf-text"></p>
+    <ul class="impact" id="cf-impact"></ul>
+    <p class="note" id="cf-who"></p>
+    <div class="err" id="cf-err" role="alert"></div>
+    <div class="dlg-actions"><button class="btn ghost" type="button" id="cf-cancel">Cancel</button><button class="btn danger" type="button" id="cf-ok">Confirm</button></div>
+  </div>
+</dialog>
+<dialog id="help" aria-labelledby="help-title">
+  <div class="dlg-body">
+    <div class="dlg-head"><span class="px-icon big" data-icon="help"></span><h2 id="help-title">Shortcuts and colours</h2></div>
+    <div id="help-body"></div>
+    <div class="dlg-actions"><button class="btn" type="button" id="help-close">Close</button></div>
+  </div>
+</dialog>
+<div id="overlay" hidden role="alertdialog" aria-labelledby="ov-title" aria-describedby="ov-text">
+  <div class="ov-box">
+    <div class="ov-bar" aria-hidden="true"><i></i></div>
+    <div class="ov-title" id="ov-title">REBOOTING</div>
+    <p class="sub" id="ov-text">The Pi is restarting. This page reconnects by itself.</p>
+    <pre class="ov-log" id="ov-log" aria-hidden="true"></pre>
+    <p class="sub num" id="ov-timer"></p>
+  </div>
+</div>
+</body>
+</html>

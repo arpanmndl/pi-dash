@@ -1,0 +1,16 @@
+[Unit]
+Description=Handle pi-dash action requests (reboot, restart an allowed container)
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/pi-dash/pi-dash-actions.py
+# Hardening that still lets it call docker and systemctl:
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/var/lib/pi-dash

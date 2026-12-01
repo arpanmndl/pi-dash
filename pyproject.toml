@@ -1,0 +1,32 @@
+[project]
+name = "pidash"
+version = "1.1.0"
+description = "Pi Command Center: a private, live monitoring dashboard for a Raspberry Pi and its Docker containers"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "httpx>=0.27",
+    "psutil>=6.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "S"]
+ignore = ["S101", "S104", "S603", "S607", "S110", "S311", "E501"]  # E501: ruff format sets code width; long docstrings are fine
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

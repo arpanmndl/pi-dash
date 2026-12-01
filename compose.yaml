@@ -1,0 +1,77 @@
+# pi-dash: the dashboard plus a read-only Docker socket proxy. Nothing listens beyond 127.0.0.1;
+# Tailscale Serve publishes the page to your tailnet only (see the guide, Part 6).
+services:
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1      # list, inspect, stats and logs of containers
+      INFO: 1            # docker version and counts
+      PING: 1
+      VERSION: 1
+      ALLOW_LOGS: 1
+      EVENTS: 0
+      POST: 0            # read-only: no create, start, stop, exec or delete through this proxy
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:2375:2375"   # only this Pi can reach it; never publish it wider
+    read_only: true
+    tmpfs:
+      - /run
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "2" }
+
+  pi-dash:
+    build: .
+    image: pi-dash:latest
+    container_name: pi-dash
+    restart: unless-stopped
+    depends_on: [socket-proxy]
+    network_mode: host         # sees the Pi's real network (wlan0, tailscale0) and checks local services
+    pid: host                  # top processes; names only, never command lines
+    user: "10002:10002"
+    env_file: .env
+    environment:
+      PIDASH_HOST: 127.0.0.1   # Tailscale Serve is the only way in
+      PIDASH_PORT: 9000
+      DOCKER_URL: http://127.0.0.1:2375
+      DATA_DIR: /data
+      SERVICES_FILE: /config/services.json
+      REQUESTS_DIR: /actions/requests
+      RESULTS_DIR: /actions/results
+      ACTIONS_CONF: /config/host/actions.conf
+    volumes:
+      - ./data:/data
+      - ./services.json:/config/services.json:ro
+      - /var/lib/pi-dash/requests:/actions/requests
+      - /var/lib/pi-dash/results:/actions/results:ro
+      - /etc/pi-dash:/config/host:ro   # read-only copy of the restart list, to grey out buttons
+      - /etc/os-release:/host/os-release:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request as u; u.urlopen('http://127.0.0.1:9000/api/healthz', timeout=5)
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }

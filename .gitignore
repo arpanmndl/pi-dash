@@ -1,0 +1,11 @@
+# secrets and local data: never committed
+.env
+data/
+*.db
+*.db-wal
+*.db-shm
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
