@@ -1,9 +1,5 @@
 [
   {"name": "n8n", "type": "http", "url": "http://127.0.0.1:5678/healthz", "expect": "200-299"},
-  {"name": "Pi-hole DNS", "type": "dns", "server": "127.0.0.1", "query": "pi.hole"},
-  {"name": "Pi-hole web", "type": "http", "url": "http://127.0.0.1/admin/",
-   "expect": "200-399", "interval": 60},
-  {"name": "Alert bot", "type": "container", "container": "alert-bot"},
   {"name": "Tailscale", "type": "interface", "interface": "tailscale0"},
   {"name": "Internet", "type": "tcp", "host": "1.1.1.1", "port": 443, "interval": 60}
 ]
