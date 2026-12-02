@@ -8,3 +8,4 @@ host
 .pytest_cache
 .ruff_cache
 *.db
+**/.DS_Store
