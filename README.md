@@ -1,8 +1,8 @@
 # pi-dash · PI//COMMAND
 
 **A private, live dashboard for a Raspberry Pi and the Docker containers on it.**
-One page shows what is up, what is busy and what is close to a limit. It is reachable only through
-[Tailscale](https://tailscale.com), and it never exposes a port to the internet.
+One page shows what is up, what is busy and what is close to a limit. By default it is reachable only through
+[Tailscale](https://tailscale.com), and it exposes no port to the internet. An optional password login (off by default) lets you open a view-only page on devices without Tailscale, using Tailscale Funnel.
 
 ![Home screen: status banner, CPU, memory, temperature, disk, network and uptime tiles, and a row of service checks](docs/home.png)
 
@@ -111,6 +111,10 @@ Or add a line to [`services.json`](services.json) and run `docker compose restar
 
 **3. Allow restarts from the page.** Add the exact container name to `restartable` in `/etc/pi-dash/actions.conf` on the Pi. The file is owned by root and read fresh every time, so the dashboard can never edit its own permissions. Until a name is on the list, its restart button stays faded with a tooltip that says why.
 
+## Devices without Tailscale (optional)
+
+Off by default. Set `PUBLIC_LOGIN=1` and a `DASH_PASSWORD_HASH` in `.env`, then turn on Tailscale Funnel for port 8443. Visitors with no Tailscale identity get a sign-in page. The password login is **view-only** unless you set `PUBLIC_CAN_ACT=1`, and five wrong tries from one visitor pause sign-in for 15 minutes. Tailscale devices never see it. Make the hash with `docker compose run --rm --no-deps pi-dash python -m pidash.passwd`. Full steps, with the checks to run from outside, are in section 6.5 of the guide and in `docs/commands.md`.
+
 ## Light on the Pi
 
 | Collected | Page open | Nobody watching |
@@ -120,13 +124,13 @@ Or add a line to [`services.json`](services.json) and run `docker compose restar
 | Top processes | every 6 s | off |
 | Alerts | on | still on |
 
-A page in a background tab disconnects after 10 seconds and reconnects when you return. Every open page shares one JSON snapshot per tick. The container is capped at half a CPU and 256 MB. History is kept as one-minute averages for 7 days in a small SQLite file, written once a minute.
+A page in a background tab disconnects after 10 seconds and reconnects when you return. Every open page shares one JSON snapshot per tick. The container is capped at half a CPU and 256 MB (the memory cap needs one Pi setting, in the guide's step 1.6). History is kept as one-minute averages for 7 days in a small SQLite file, written once a minute.
 
 ## Develop
 
 ```bash
 uv sync
-uv run pytest                                  # 36 tests, including the security rules
+uv run pytest                                  # 59 tests, including the security rules
 uv run ruff check . && uv run ruff format --check .
 pre-commit install                             # secret scan and lint before every commit
 ```
@@ -134,7 +138,7 @@ pre-commit install                             # secret scan and lint before eve
 Stack: Python 3.13, FastAPI with Server-Sent Events, psutil, SQLite, and a vanilla JavaScript front end with no build step. Fonts (JetBrains Mono, Pixelify Sans, Silkscreen) are bundled under their open licences.
 
 ```text
-pidash/            the app: engine, Docker client, alerts, history, actions, static UI
+pidash/            the app: engine, Docker client, alerts, history, actions, optional login, static UI
 host/              the root helper, its systemd units, the actions.conf template
 tests/             unit, API, load and host-helper tests
 compose.yaml       pi-dash + the read-only socket proxy
@@ -143,6 +147,6 @@ services.json      the service checks that are not labels on a container
 
 ## Status
 
-Version 1.1.0. Built and tested in demo mode (36 automated tests, checked in Chromium). The step-by-step build guide, Volume 4 of my Raspberry Pi series, covers every command, check and undo.
+Version 1.2.0. Built and tested in demo mode (59 automated tests, checked in Chromium). The optional password login is covered by tests and a browser run in demo mode; the Funnel steps in the guide are for you to verify on your own Pi. The step-by-step build guide, Volume 4 of my Raspberry Pi series, covers every command, check and undo.
 
 Built and documented by Arpan Mandal.

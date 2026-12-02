@@ -36,6 +36,9 @@ class Settings:
     results_dir: Path = Path("actions/results")
     allowed_logins: tuple[str, ...] = ()
     require_tailscale: bool = True
+    public_login: bool = False
+    password_hash: str = ""
+    public_can_act: bool = False
     allow_reboot: bool = True
     allow_restart: bool = True
     telegram_token: str = ""
@@ -109,6 +112,9 @@ def load() -> Settings:
         results_dir=Path(os.getenv("RESULTS_DIR", "actions/results")),
         allowed_logins=_list("ALLOWED_LOGINS"),
         require_tailscale=_flag("REQUIRE_TAILSCALE", "1"),
+        public_login=_flag("PUBLIC_LOGIN"),
+        password_hash=os.getenv("DASH_PASSWORD_HASH", "").strip(),
+        public_can_act=_flag("PUBLIC_CAN_ACT"),
         allow_reboot=_flag("ALLOW_REBOOT", "1"),
         allow_restart=_flag("ALLOW_RESTART", "1"),
         telegram_token=os.getenv("TELEGRAM_TOKEN", ""),

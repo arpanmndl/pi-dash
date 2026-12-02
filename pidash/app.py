@@ -16,7 +16,7 @@ from fastapi.responses import (
 )
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, config
+from . import __version__, auth, config
 from .actions import ActionError, can_act, check_same_origin, identity
 from .alerts import merge_rules, validate_rules
 from .docker_api import NAME_RE, DockerError
@@ -35,6 +35,7 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
     "Cross-Origin-Opener-Policy": "same-origin",
+    "X-Robots-Tag": "noindex, nofollow",
 }
 
 
@@ -68,20 +69,55 @@ def create_app(settings: config.Settings | None = None, engine: Engine | None = 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     allowed_viewers = viewers(s)
 
+    # Password login for devices without Tailscale: only when asked for, and only with a valid hash.
+    public = s.public_login and s.require_tailscale
+    sessions = limiter = None
+    if public:
+        if not auth.is_valid_hash(s.password_hash):
+            raise SystemExit(
+                "PUBLIC_LOGIN=1 needs DASH_PASSWORD_HASH in .env. Make it with:\n"
+                "  docker compose run --rm --no-deps pi-dash python -m pidash.passwd"
+            )
+        sessions = auth.Sessions(s.data_dir, s.password_hash)
+        limiter = auth.LoginLimiter()
+        login_lock = asyncio.Lock()  # one password check at a time keeps memory use small
+
+    def via(headers, cookies) -> tuple[str, str, str]:
+        """(login, name, how): Tailscale identity first, then a password session, else nobody."""
+        login, name = identity(headers)
+        if login:
+            return login, name, "tailscale"
+        if public and sessions.valid(cookies.get(auth.COOKIE)):
+            return "password login", "Password login", "password"
+        return "", "", ""
+
+    def client_key(request: Request) -> str:
+        # Tailscale's proxy adds the visitor's address last; anything before it could be forged.
+        fwd = request.headers.get("x-forwarded-for", "")
+        return fwd.split(",")[-1].strip() or "unknown"
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
         path = request.url.path
+        early = None
         if path != "/api/healthz" and s.require_tailscale:
-            login, _ = identity(request.headers)
-            if not login:
-                return PlainTextResponse(
+            login, name, how = via(request.headers, request.cookies)
+            if how == "tailscale":
+                if allowed_viewers and login not in allowed_viewers:
+                    early = PlainTextResponse(
+                        "Your Tailscale account is not allowed to view this page.", status_code=403
+                    )
+            elif how == "password":
+                pass
+            elif not public:
+                early = PlainTextResponse(
                     "Open this page through Tailscale (tailscale serve).", status_code=403
                 )
-            if allowed_viewers and login not in allowed_viewers:
-                return PlainTextResponse(
-                    "Your Tailscale account is not allowed to view this page.", status_code=403
-                )
-        response = await call_next(request)
+            elif path == "/":
+                early = FileResponse(STATIC / "login.html", headers={"Cache-Control": "no-store"})
+            elif path != "/api/login" and not path.startswith("/static/"):
+                early = JSONResponse({"error": "Sign in first"}, status_code=401)
+        response = early or await call_next(request)
         for k, v in SECURITY_HEADERS.items():
             response.headers.setdefault(k, v)
         if path.startswith("/static/"):
@@ -93,11 +129,23 @@ def create_app(settings: config.Settings | None = None, engine: Engine | None = 
     def eng(request: Request) -> Engine:
         return request.app.state.engine
 
+    def allowed_to_act(request: Request) -> bool:
+        if not s.require_tailscale:
+            return True
+        login, _, how = via(request.headers, request.cookies)
+        if how == "password":
+            return s.public_can_act
+        return can_act(login, s.allowed_logins)
+
     def actor(request: Request) -> str:
-        login, _ = identity(request.headers)
-        if s.require_tailscale and not can_act(login, s.allowed_logins):
-            raise ActionError(403, "Your account can view but not change anything (ALLOWED_LOGINS)")
+        if not allowed_to_act(request):
+            raise ActionError(
+                403,
+                "This login can look but not change anything "
+                "(ALLOWED_LOGINS for Tailscale, PUBLIC_CAN_ACT for the password login)",
+            )
         check_same_origin(request.headers)
+        login, _, _ = via(request.headers, request.cookies)
         return login or "local"
 
     @app.exception_handler(ActionError)
@@ -115,14 +163,62 @@ def create_app(settings: config.Settings | None = None, engine: Engine | None = 
         fresh = e.latest is not None and time.time() * 1000 - e.latest["ts"] < 30_000
         return JSONResponse({"ok": fresh}, status_code=200 if fresh else 503)
 
+    @app.post("/api/login")
+    async def login_route(request: Request):
+        if not public:
+            raise ActionError(404, "Not found")
+        check_same_origin(request.headers)
+        who = client_key(request)
+        wait = limiter.wait(who)
+        if wait:
+            return JSONResponse(
+                {"error": f"Too many wrong tries. Try again in {wait // 60 + 1} min."},
+                status_code=429,
+                headers={"Retry-After": str(wait)},
+            )
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        pw = body.get("password") if isinstance(body, dict) else None
+        if not isinstance(pw, str) or not pw or len(pw) > 256:
+            raise ActionError(400, "Enter the password")
+        async with login_lock:
+            ok = await asyncio.to_thread(auth.verify_password, pw, s.password_hash)
+        if not ok:
+            limiter.failed(who)
+            print(f"pi-dash: wrong dashboard password from {who}", flush=True)
+            await asyncio.sleep(auth.FAIL_DELAY_S)
+            raise ActionError(401, "Wrong password")
+        limiter.succeeded(who)
+        resp = JSONResponse({"ok": True})
+        resp.set_cookie(
+            auth.COOKIE,
+            sessions.issue(),
+            max_age=auth.SESSION_TTL_S,
+            httponly=True,
+            secure=True,
+            samesite="strict",
+            path="/",
+        )
+        return resp
+
+    @app.post("/api/logout")
+    async def logout_route(request: Request):
+        check_same_origin(request.headers)
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.COOKIE, path="/", secure=True, httponly=True, samesite="strict")
+        return resp
+
     @app.get("/api/me")
     async def me(request: Request):
-        login, name = identity(request.headers)
-        allowed = can_act(login, s.allowed_logins) or not s.require_tailscale
+        login, name, how = via(request.headers, request.cookies)
+        allowed = allowed_to_act(request)
         power = eng(request).power()
         return {
             "login": login,
             "name": name,
+            "via": how,
             "can_act": allowed,
             "demo": s.demo,
             "actions": {

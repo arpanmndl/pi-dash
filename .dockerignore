@@ -4,8 +4,8 @@
 data
 tests
 host
+**/.DS_Store
 **/__pycache__
 .pytest_cache
 .ruff_cache
 *.db
-**/.DS_Store

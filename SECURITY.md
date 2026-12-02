@@ -4,7 +4,13 @@
 adds the signed-in user's login (`Tailscale-User-Login`) to each request, removing any copy a client
 tries to send. With `REQUIRE_TAILSCALE=1`, requests without that header get 403. Only logins in
 `ALLOWED_LOGINS` (plus optional `VIEW_LOGINS`, view only) can open the page. Tailscale Funnel
-(public) is never used.
+(public) is off unless you turn it on for port 8443 and set `PUBLIC_LOGIN=1` (see below).
+
+**The optional password login.** With `PUBLIC_LOGIN=1`, a visitor with no Tailscale identity gets a
+sign-in page instead of a 403. The password is kept only as a scrypt hash (`DASH_PASSWORD_HASH`).
+A correct password sets a signed cookie (HttpOnly, Secure, SameSite=Strict, 12 hours); a new
+password signs every browser out. Five wrong tries per visitor, or 30 in all, block sign-in for 15
+minutes. This login can only look unless `PUBLIC_CAN_ACT=1`. Tailscale users never see it.
 
 **Who can change anything.** Reboot, container restart and alert settings need a login in
 `ALLOWED_LOGINS`, a custom `X-Pi-Dash` header and a same-origin `Origin` (blocks cross-site
@@ -35,3 +41,5 @@ Container logs are read live from Docker and not stored.
 **Known trade-offs.** `pid: host` lets the app see process names and usage on the host. Any local
 process on the Pi can reach `127.0.0.1:2375` (read-only Docker API) and `127.0.0.1:9000`. Anyone you
 add to your tailnet, or share the Pi with, gets a Tailscale identity: keep `ALLOWED_LOGINS` short.
+With Funnel on, the sign-in page is reachable by anyone on the internet and the password is the only
+lock: use a long, unique one.

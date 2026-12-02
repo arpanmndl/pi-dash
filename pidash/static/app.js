@@ -1,4 +1,4 @@
-/* PI//COMMAND 1.1 front end. No framework, no external requests.
+/* PI//COMMAND 1.2 front end. No framework, no external requests.
    Data reaches the page only through textContent and attributes (never innerHTML), so a log line or a
    container name can't inject markup. The only markup built from strings is our own pixel icons. */
 "use strict";
@@ -6,6 +6,16 @@
   const SVGNS = "http://www.w3.org/2000/svg";
   const $ = (sel, root = document) => root.querySelector(sel);
   const main = $("#main");
+
+  function viewOnly(me) {
+    return me.via === "password"
+      ? "View only: the password login can look but not change things (PUBLIC_CAN_ACT=1 in .env turns that on)."
+      : `View only: ${me.login || "this login"} is not in ALLOWED_LOGINS.`;
+  }
+  async function signOut() {
+    try { await fetch("/api/logout", { method: "POST", credentials: "same-origin", headers: { "X-Pi-Dash": "1" } }); } catch (e) { /* the cookie also expires by itself */ }
+    location.replace("/");
+  }
 
   function h(tag, attrs, ...kids) {
     const svg = tag.startsWith("svg:");
@@ -285,6 +295,7 @@
     const r = await fetch(path, { credentials: "same-origin", cache: "no-store", ...opts, headers });
     let body = null;
     try { body = await r.json(); } catch (e) { /* not json */ }
+    if (r.status === 401) { location.replace("/"); } // the password session ended: show the sign-in page
     if (!r.ok) throw new Error((body && (body.error || body.detail)) || `HTTP ${r.status}`);
     return body;
   }
@@ -566,13 +577,13 @@
 
   function rebootBlock() {
     const me = App.me || { actions: {} }, p = (App.snap && App.snap.power) || {};
-    if (!me.can_act) return `View only: ${me.login || "this login"} is not in ALLOWED_LOGINS.`;
+    if (!me.can_act) return viewOnly(me);
     if (!me.actions.reboot || p.reboot === false) return "Reboot is switched off (ALLOW_REBOOT in .env, or allow_reboot in actions.conf).";
     return "";
   }
   function restartBlock(name) {
     const me = App.me || { actions: {} }, p = (App.snap && App.snap.power) || {};
-    if (!me.can_act) return `View only: ${me.login || "this login"} is not in ALLOWED_LOGINS.`;
+    if (!me.can_act) return viewOnly(me);
     if (!me.actions.restart) return "Restarts are switched off (ALLOW_RESTART=0 in .env).";
     if (p.restartable && !p.restartable.includes(name)) return `${name} is not on the restart list. Add it to /etc/pi-dash/actions.conf to allow it.`;
     return "";
@@ -1097,7 +1108,7 @@
         catch (e) { toast(e.message, "crit"); }
       });
       rulesBox.replaceChildren(...rows, h("div", { class: "row between mt" }, notify, save),
-        me.can_act ? "" : h("div", { class: "notebox s-warn mt" }, px("lock"), h("span", { text: "View only: your Tailscale login is not in ALLOWED_LOGINS." })));
+        me.can_act ? "" : h("div", { class: "notebox s-warn mt" }, px("lock"), h("span", { text: viewOnly(me) })));
     }
     load();
     const el = h("div", { class: "view stack" }, pageHead("Alerts", "An alert fires once when a limit is passed for its hold time, and resolves once. Amber on the page is the early warning."),
@@ -1139,9 +1150,10 @@
           toggle("Scanlines", document.documentElement.classList.contains("scan"), (v) => { document.documentElement.classList.toggle("scan", v); pref.set("scan", v ? "1" : "0"); }, { tip: "A faint CRT texture over the page" }),
           toggle("Reduce motion", document.documentElement.classList.contains("calm"), (v) => { document.documentElement.classList.toggle("calm", v); pref.set("calm", v ? "1" : "0"); }, { tip: "No animations. Your device's own setting is followed too." }),
           liveSw)),
-        card("You", "lock", "", h("dl", { class: "kv" }, ...[["Tailscale login", me.login || "(none: local or demo)"], ["Name", me.name || "–"], ["Can change things", me.can_act ? "yes" : "no, view only"],
+        card("You", "lock", "", h("dl", { class: "kv" }, ...[[me.via === "password" ? "Signed in with" : "Tailscale login", me.via === "password" ? "dashboard password" : (me.login || "(none: local or demo)")], ["Name", me.name || "–"], ["Can change things", me.can_act ? "yes" : "no, view only"],
           ["Reboot allowed", me.actions && me.actions.reboot ? "yes" : "no"], ["Restarts allowed", me.actions && me.actions.restart ? "yes" : "no"], ["Version", me.version || "–"]]
-          .flatMap(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])))),
+          .flatMap(([k, v]) => [h("dt", { text: k }), h("dd", { text: v })])),
+          me.via === "password" ? h("div", { class: "row mt" }, h("button", { type: "button", class: "btn", onclick: signOut }, px("lock"), "Sign out")) : "")),
       pw.el,
       h("div", { class: "grid g-2" },
         card("Colour key", "info", "", legend()),

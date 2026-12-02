@@ -1,0 +1,12 @@
+/* The sign-in page only: reuses the colours and fonts from app.css. */
+.login-page { display: grid; place-items: center; padding: 24px 16px; }
+.login-card { width: min(420px, 100%); display: grid; gap: 12px; }
+.login-brand { margin: 0; font-family: var(--f-head); font-size: 18px; letter-spacing: .02em; color: var(--ok); }
+.login-brand i { font-style: normal; color: var(--dim); }
+.login-card h1 { margin: 0; font-family: var(--f-head); font-size: 26px; font-weight: 700; color: var(--hi); }
+#login-form { display: grid; gap: 10px; }
+#login-form label { font-family: var(--f-px); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+#login-form input[type="password"] { width: 100%; min-height: 44px; padding: 0 12px; background: var(--sunk);
+  border: 2px solid var(--frame); border-radius: 0; color: var(--ink); }
+#login-form input[type="password"]:focus-visible { border-color: var(--ok); outline-offset: 2px; }
+#go.busy { opacity: .6; cursor: progress; }

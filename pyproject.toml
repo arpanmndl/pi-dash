@@ -1,6 +1,6 @@
 [project]
 name = "pidash"
-version = "1.1.0"
+version = "1.2.0"
 description = "Pi Command Center: a private, live monitoring dashboard for a Raspberry Pi and its Docker containers"
 readme = "README.md"
 requires-python = ">=3.13"

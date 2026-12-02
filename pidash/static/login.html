@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#060908">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · PI//COMMAND</title>
+<link rel="icon" href="/static/icon.svg?v=1.2.0" type="image/svg+xml">
+<link rel="preload" href="/static/fonts/pixelify-sans-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/app.css?v=1.2.0">
+<link rel="stylesheet" href="/static/login.css?v=1.2.0">
+<script src="/static/theme.js?v=1.2.0"></script>
+<script defer src="/static/login.js?v=1.2.0"></script>
+</head>
+<body class="login-page">
+<main class="login-card card">
+  <p class="login-brand"><b>PI<i>//</i>COMMAND</b></p>
+  <h1>Sign in</h1>
+  <p class="note">This page is private. Enter the dashboard password.</p>
+  <form id="login-form" autocomplete="on">
+    <input type="text" name="username" value="pi-dash" autocomplete="username" hidden>
+    <label for="pw">Password</label>
+    <input id="pw" name="password" type="password" autocomplete="current-password" required maxlength="256" autofocus>
+    <button class="btn" id="go" type="submit">Sign in</button>
+    <p class="err" id="err" role="alert"></p>
+  </form>
+  <noscript><p class="err">This page needs JavaScript to sign in.</p></noscript>
+</main>
+</body>
+</html>
